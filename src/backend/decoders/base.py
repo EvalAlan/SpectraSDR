@@ -4,13 +4,15 @@ All signal decoders should subclass BaseDecoder and implement the required metho
 Decoders are automatically discovered and loaded from the decoders/ directory.
 """
 
+import logging
+import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Callable, Optional
-import logging
+from typing import Any
+
 import numpy as np
-import time
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +42,7 @@ class DecoderResult:
     type: str = "generic"                # event type: "message", "aircraft", "alert", etc.
     summary: str = ""                    # one-line human-readable summary
     data: dict = field(default_factory=dict)  # arbitrary decoder-specific payload
-    raw: Optional[str] = None            # optional raw text/hex for debug
+    raw: str | None = None            # optional raw text/hex for debug
 
     def to_dict(self) -> dict:
         return {
@@ -79,7 +81,7 @@ class BaseDecoder(ABC):
         self._callbacks: list[Callable[[dict], Any]] = []
         self.state: DecoderState = DecoderState.IDLE
         self._enabled: bool = False
-        self._error_message: Optional[str] = None
+        self._error_message: str | None = None
         self._init_called: bool = False
 
     # --- Callback management ---
@@ -96,7 +98,7 @@ class BaseDecoder(ABC):
         except ValueError:
             pass
 
-    def set_callback(self, callback: Optional[Callable[[dict], Any]]):
+    def set_callback(self, callback: Callable[[dict], Any] | None):
         """Convenience: set a single callback (clears previous ones)."""
         self._callbacks.clear()
         if callback is not None:
@@ -141,18 +143,16 @@ class BaseDecoder(ABC):
             self._error_message = str(e)
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         return self._error_message
 
     # --- Lifecycle hooks ---
 
     def on_enable(self):
         """Lifecycle hook when decoder is enabled. Override to allocate resources."""
-        pass
 
     def on_disable(self):
         """Lifecycle hook when decoder is disabled. Override to release resources."""
-        pass
 
     def init(self, **kwargs) -> bool:
         """One-time initialization. Called before the first on_enable().
@@ -164,7 +164,6 @@ class BaseDecoder(ABC):
 
     def cleanup(self):
         """One-time teardown. Called when the decoder is being unloaded (hot-reload shutdown)."""
-        pass
 
     def health_check(self) -> dict:
         """Return health/diagnostic info. Override for runtime checks."""
@@ -182,7 +181,6 @@ class BaseDecoder(ABC):
         Override this if input_type includes AUDIO.
         Default implementation is a no-op.
         """
-        pass
 
     def process_iq(self, iq_samples: np.ndarray):
         """Process raw IQ samples (complex64).
@@ -190,7 +188,6 @@ class BaseDecoder(ABC):
         Override this if input_type is IQ.
         Default implementation is a no-op.
         """
-        pass
 
     # --- Required overrides ---
 

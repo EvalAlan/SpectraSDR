@@ -7,24 +7,27 @@ import importlib
 import logging
 import pkgutil
 from pathlib import Path
-from typing import Type
 
-from .base import BaseDecoder, InputType, DecoderState, DecoderResult
+from .base import BaseDecoder, DecoderResult, DecoderState, InputType
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "BaseDecoder", "InputType", "DecoderState", "DecoderResult",
-    "discover_decoders", "load_decoders",
+    "BaseDecoder",
+    "DecoderResult",
+    "DecoderState",
+    "InputType",
+    "discover_decoders",
+    "load_decoders",
 ]
 
 
-def discover_decoders() -> dict[str, Type[BaseDecoder]]:
+def discover_decoders() -> dict[str, type[BaseDecoder]]:
     """Scan the decoders package and return {name: class} for every concrete BaseDecoder subclass."""
-    found: dict[str, Type[BaseDecoder]] = {}
+    found: dict[str, type[BaseDecoder]] = {}
     package_path = str(Path(__file__).parent)
 
-    for finder, module_name, _ispkg in pkgutil.iter_modules([package_path]):
+    for _finder, module_name, _ispkg in pkgutil.iter_modules([package_path]):
         if module_name.startswith("_") or module_name == "base":
             continue
         try:

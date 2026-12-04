@@ -19,7 +19,7 @@ from collections import deque
 
 from appenv import env
 
-from .base import BaseDecoder, InputType, DecoderResult
+from .base import BaseDecoder, DecoderResult, InputType
 
 logger = logging.getLogger(__name__)
 

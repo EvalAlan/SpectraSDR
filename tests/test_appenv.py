@@ -8,8 +8,8 @@ BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-import appenv  # noqa: E402
-from appenv import data_root, env  # noqa: E402
+import appenv
+from appenv import data_root, env
 
 
 def _clear(monkeypatch, name):

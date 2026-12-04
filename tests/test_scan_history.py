@@ -1,7 +1,7 @@
-from pathlib import Path
 import pathlib
 import sys
 import time
+from pathlib import Path
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "src" / "backend"

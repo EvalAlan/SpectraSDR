@@ -5,17 +5,13 @@ via server command (RELOAD_DECODERS). Gracefully swaps old decoder instances
 for new ones, preserving callbacks and enabled state.
 """
 
-import asyncio
 import logging
-import os
-import sys
 import threading
-import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
+from . import load_decoders
 from .base import BaseDecoder
-from . import discover_decoders, load_decoders
 
 logger = logging.getLogger(__name__)
 
@@ -28,11 +24,11 @@ class PluginManager:
         self._decoders: dict[str, BaseDecoder] = {}
         self._callbacks: list[Callable[[dict], None]] = []
         self._lock = threading.RLock()
-        self._watch_thread: Optional[threading.Thread] = None
+        self._watch_thread: threading.Thread | None = None
         self._watch_stop = threading.Event()
-        self._watch_dir: Optional[Path] = None
+        self._watch_dir: Path | None = None
         self._last_mtimes: dict[str, float] = {}
-        self._on_reload_callback: Optional[Callable[[list[str]], None]] = None
+        self._on_reload_callback: Callable[[list[str]], None] | None = None
 
     @property
     def decoders(self) -> dict[str, BaseDecoder]:
@@ -47,7 +43,7 @@ class PluginManager:
                 for dec in self._decoders.values():
                     dec.add_callback(cb)
 
-    def set_on_reload(self, cb: Optional[Callable[[list[str]], None]]):
+    def set_on_reload(self, cb: Callable[[list[str]], None] | None):
         """Set callback invoked after a reload. Argument: list of affected decoder names."""
         self._on_reload_callback = cb
 
@@ -60,7 +56,7 @@ class PluginManager:
                     dec.add_callback(cb)
         logger.info(f"PluginManager: loaded {len(self._decoders)} decoder(s): {list(self._decoders.keys())}")
 
-    def get(self, name: str) -> Optional[BaseDecoder]:
+    def get(self, name: str) -> BaseDecoder | None:
         with self._lock:
             return self._decoders.get(name)
 

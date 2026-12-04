@@ -25,10 +25,9 @@ class ScanHistoryStore:
         return conn
 
     def _init_db(self):
-        with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    """
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
                     CREATE TABLE IF NOT EXISTS scan_hits (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         ts REAL NOT NULL,
@@ -40,11 +39,11 @@ class ScanHistoryStore:
                         profile_id TEXT
                     )
                     """
-                )
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_scan_hits_ts ON scan_hits(ts DESC)")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_scan_hits_profile_ts ON scan_hits(profile_id, ts DESC)")
-                conn.execute(
-                    """
+            )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_scan_hits_ts ON scan_hits(ts DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_scan_hits_profile_ts ON scan_hits(profile_id, ts DESC)")
+            conn.execute(
+                """
                     CREATE TABLE IF NOT EXISTS aircraft_events (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         ts REAL NOT NULL,
@@ -59,30 +58,28 @@ class ScanHistoryStore:
                         source TEXT
                     )
                     """
-                )
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_aircraft_events_ts ON aircraft_events(ts DESC)")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_aircraft_events_icao ON aircraft_events(icao, ts DESC)")
-                conn.commit()
+            )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_aircraft_events_ts ON aircraft_events(ts DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_aircraft_events_icao ON aircraft_events(icao, ts DESC)")
+            conn.commit()
 
     def log_hit(self, *, freq: int, mode: str | None, label: str | None, scan_mode: str | None, signal_db: float | None, profile_id: str | None):
-        with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    "INSERT INTO scan_hits(ts,freq,mode,label,scan_mode,signal_db,profile_id) VALUES(?,?,?,?,?,?,?)",
-                    (time.time(), int(freq), mode, label, scan_mode, signal_db, profile_id),
-                )
-                conn.commit()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO scan_hits(ts,freq,mode,label,scan_mode,signal_db,profile_id) VALUES(?,?,?,?,?,?,?)",
+                (time.time(), int(freq), mode, label, scan_mode, signal_db, profile_id),
+            )
+            conn.commit()
 
     def log_aircraft(self, *, icao: str, callsign: str | None, altitude: int | None,
                      speed: int | None, track: float | None, lat: float | None,
                      lon: float | None, squawk: str | None, source: str | None):
-        with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    "INSERT INTO aircraft_events(ts,icao,callsign,altitude,speed,track,lat,lon,squawk,source) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (time.time(), icao, callsign, altitude, speed, track, lat, lon, squawk, source),
-                )
-                conn.commit()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO aircraft_events(ts,icao,callsign,altitude,speed,track,lat,lon,squawk,source) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (time.time(), icao, callsign, altitude, speed, track, lat, lon, squawk, source),
+            )
+            conn.commit()
 
     def list_aircraft_events(
         self,
@@ -107,18 +104,16 @@ class ScanHistoryStore:
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         query = f"SELECT id, ts, icao, callsign, altitude, speed, track, lat, lon, squawk, source FROM aircraft_events {where} ORDER BY id DESC LIMIT ?"
         params.append(limit)
-        with self._lock:
-            with self._connect() as conn:
-                rows = conn.execute(query, params).fetchall()
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]
 
     def prune_old_hits(self, *, now_ts: float | None = None) -> int:
         cutoff = (now_ts or time.time()) - (self.retention_days * 86400)
-        with self._lock:
-            with self._connect() as conn:
-                cur = conn.execute("DELETE FROM scan_hits WHERE ts < ?", (cutoff,))
-                conn.commit()
-                return int(cur.rowcount or 0)
+        with self._lock, self._connect() as conn:
+            cur = conn.execute("DELETE FROM scan_hits WHERE ts < ?", (cutoff,))
+            conn.commit()
+            return int(cur.rowcount or 0)
 
     def list_hits(
         self,
@@ -151,9 +146,8 @@ class ScanHistoryStore:
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         query = f"SELECT id, ts, freq, mode, label, scan_mode, signal_db, profile_id FROM scan_hits {where} ORDER BY id DESC LIMIT ?"
         params.append(limit)
-        with self._lock:
-            with self._connect() as conn:
-                rows = conn.execute(query, params).fetchall()
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]
 
     def export_csv(
@@ -231,47 +225,46 @@ class ScanHistoryStore:
             params.append(float(until_ts))
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
-        with self._lock:
-            with self._connect() as conn:
-                total = conn.execute(f"SELECT COUNT(*) FROM scan_hits {where}", params).fetchone()[0]
+        with self._lock, self._connect() as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM scan_hits {where}", params).fetchone()[0]
 
-                # Most active frequencies (top 10, rounded to nearest 100kHz)
-                freq_rows = conn.execute(
-                    f"""
+            # Most active frequencies (top 10, rounded to nearest 100kHz)
+            freq_rows = conn.execute(
+                f"""
                     SELECT freq, COUNT(*) as cnt
                     FROM scan_hits {where}
                     GROUP BY freq
                     ORDER BY cnt DESC
                     LIMIT 10
                     """,
-                    params,
-                ).fetchall()
+                params,
+            ).fetchall()
 
-                # Hit count by profile
-                profile_rows = conn.execute(
-                    f"""
+            # Hit count by profile
+            profile_rows = conn.execute(
+                f"""
                     SELECT profile_id, COUNT(*) as cnt
                     FROM scan_hits {where}
                     GROUP BY profile_id
                     ORDER BY cnt DESC
                     """,
-                    params,
-                ).fetchall()
+                params,
+            ).fetchall()
 
-                # Hit count by mode
-                mode_rows = conn.execute(
-                    f"""
+            # Hit count by mode
+            mode_rows = conn.execute(
+                f"""
                     SELECT mode, COUNT(*) as cnt
                     FROM scan_hits {where}
                     GROUP BY mode
                     ORDER BY cnt DESC
                     """,
-                    params,
-                ).fetchall()
+                params,
+            ).fetchall()
 
-                # Signal stats
-                signal_row = conn.execute(
-                    f"""
+            # Signal stats
+            signal_row = conn.execute(
+                f"""
                     SELECT
                         AVG(signal_db) as avg_db,
                         MIN(signal_db) as min_db,
@@ -280,12 +273,12 @@ class ScanHistoryStore:
                     FROM scan_hits
                     {where} {'AND' if where else 'WHERE'} signal_db IS NOT NULL
                     """,
-                    params,
-                ).fetchone()
+                params,
+            ).fetchone()
 
-                # Hourly distribution (hits per hour bucket)
-                hourly_rows = conn.execute(
-                    f"""
+            # Hourly distribution (hits per hour bucket)
+            hourly_rows = conn.execute(
+                f"""
                     SELECT
                         CAST((ts - ?) / 3600 AS INTEGER) as hour_bucket,
                         COUNT(*) as cnt
@@ -293,14 +286,14 @@ class ScanHistoryStore:
                     GROUP BY hour_bucket
                     ORDER BY hour_bucket
                     """,
-                    [since_ts or 0] + params,
-                ).fetchall()
+                [since_ts or 0, *params],
+            ).fetchall()
 
-                # Time span and hit rate
-                span_row = conn.execute(
-                    f"SELECT MIN(ts), MAX(ts) FROM scan_hits {where}",
-                    params,
-                ).fetchone()
+            # Time span and hit rate
+            span_row = conn.execute(
+                f"SELECT MIN(ts), MAX(ts) FROM scan_hits {where}",
+                params,
+            ).fetchone()
 
         # Compute hit_rate (hits per hour over observed span)
         hit_rate = None
