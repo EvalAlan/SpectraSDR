@@ -1,0 +1,86 @@
+# Lint/format configuration for the SpectraSDR Python backend.
+#
+# This file exists primarily to make `ruff check src tests` deterministic.
+# Without it ruff runs with whatever default rule set the installed version
+# happens to ship, which drifts between releases.
+
+[tool.ruff]
+# Pin the linter itself. Ruff refuses to run if the version does not match,
+# so the gate cannot silently change meaning under a newer release.
+# Keep in sync with requirements-dev.txt.
+required-version = "==0.16.4"
+
+target-version = "py310"
+line-length = 120
+
+src = ["src", "src/backend", "tests"]
+extend-exclude = ["electron-app", "build", "dist"]
+
+[tool.ruff.lint]
+# Deliberate, curated rule set. Anything not listed here is intentionally
+# not enforced; see the notes under `ignore` for families we considered and
+# rejected.
+select = [
+    "F",    # pyflakes - genuine bugs (undefined names, unused imports/vars)
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "I",    # isort - import ordering
+    "UP",   # pyupgrade - keep syntax current with target-version
+    "B",    # flake8-bugbear - likely-wrong constructs
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "PIE",  # flake8-pie - misc dead code
+    "G",    # flake8-logging-format
+    "PLE",  # pylint errors only (currently clean; guards against regressions)
+    "RUF",  # ruff-specific
+]
+
+ignore = [
+    # Line length is not mechanically enforced: the DSP and packet-decoder
+    # code has table literals and bit-manipulation expressions that read
+    # worse when wrapped. `line-length` above still guides `ruff format`.
+    "E501",
+    # The backend logs with f-strings throughout (~50 call sites). The
+    # deferred-interpolation win is irrelevant at this log volume and the
+    # rewrite would churn every logging call.
+    "G004",
+    # `except Exception` around a bare `pass` is used deliberately in
+    # teardown/cleanup paths where a failing close() must not mask the
+    # original error. Covered by review, not by lint.
+    "SIM105",
+    # Recording handles (`open(...)`, `wave.open(...)`) are deliberately
+    # long-lived: they are opened by _start_*_recording and closed by the
+    # matching _stop_*_recording, so a `with` block cannot express them.
+    "SIM115",
+    # The diagnostic scripts print a `ℹ` glyph in their report output; the
+    # "ambiguous unicode" warning is a false positive for intentional symbols.
+    "RUF001",
+]
+
+# Families deliberately NOT selected:
+#   BLE  - blind-except: the RTL-SDR/subprocess boundaries catch broad
+#          exceptions on purpose so hardware faults never kill the event loop.
+#   S    - flake8-bandit: tuned for web/server threat models; its findings
+#          here (try-except-pass, subprocess use) are all intended behaviour.
+#   EXE  - shebang rules: backend modules carry a `#!/usr/bin/env python3`
+#          header by convention but are imported, not executed directly.
+#   T20  - print: the CLI/diagnostic scripts print by design (~50 sites).
+#   PLR  - refactor metrics (magic values, branch/arg counts) are advisory
+#          and would flag most of the DSP hot paths.
+#   TRY  - opinionated exception structure; conflicts with the broad-catch
+#          pattern above.
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend", "decoders"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests insert paths before importing the modules under test, so imports
+# legitimately do not all sit at the top of the file. Lambdas are also the
+# natural spelling for the throwaway callbacks the plugin tests register.
+"tests/*" = ["E402", "E731"]
+# BaseDecoder's no-op lifecycle hooks (on_enable/on_disable/cleanup/
+# process_audio/process_iq) are optional override points, not abstract
+# methods — subclasses are meant to inherit the no-op.
+"src/backend/decoders/base.py" = ["B027"]
+"src/backend/test_thread_safety.py" = ["E402"]
+"src/backend/validate_threading.py" = ["E402"]
