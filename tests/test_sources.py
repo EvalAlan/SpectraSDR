@@ -3,22 +3,20 @@
 import pathlib
 import sys
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-import json  # noqa: E402
+import json
 
-from sources import (  # noqa: E402
+from sources import (
     DEFAULT_DRIVER,
     create_source,
     discover_sources,
     list_drivers,
 )
-from sources.base import BaseSDRSource  # noqa: E402
+from sources.base import BaseSDRSource
 
 
 def test_discovery_finds_the_builtin_drivers():

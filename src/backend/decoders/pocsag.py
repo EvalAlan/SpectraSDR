@@ -5,11 +5,13 @@ Decodes POCSAG signals from FM-demodulated audio samples.
 Supports 512, 1200, and 2400 baud rates.
 """
 
-import numpy as np
 import logging
 import time
 from collections import deque
-from .base import BaseDecoder, InputType, DecoderResult
+
+import numpy as np
+
+from .base import BaseDecoder, DecoderResult, InputType
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +71,7 @@ class POCSAGDecoder(BaseDecoder):
         """Return recent messages as list of dicts."""
         msgs = list(self.messages)[-limit:]
         return [m.to_dict() for m in msgs]
-    
+
     # Alias for backward compatibility if needed, but BaseDecoder specifies get_history
     get_messages = get_history
 
@@ -119,9 +121,9 @@ class POCSAGDecoder(BaseDecoder):
         # Search for sync word
         # Optimization: only search if we haven't found a sync recently or if buffer is fresh
         # For now, brute force search is okay for small buffers
-        
+
         # Convert list to tuple/string for faster search? No, keep it simple.
-        
+
         # Simple sliding window
         sync_len = 32
         for i in range(len(bit_str) - sync_len):
@@ -129,14 +131,13 @@ class POCSAGDecoder(BaseDecoder):
                 # Found sync!
                 batch_start = i + sync_len
                 batch_end = batch_start + 512 # 16 codewords * 32 bits
-                
+
                 if batch_end <= len(bit_str):
                     batch_bits = bit_str[batch_start:batch_end]
                     self._decode_batch(batch_bits, baud_rate)
                     # Skip past this batch to avoid re-decoding
                     # In a real stream, we'd maintain state to expect next batch
                     # Here we just scan.
-                    pass 
 
     def _decode_batch(self, bits, baud_rate):
         if len(bits) < 512:
@@ -176,7 +177,7 @@ class POCSAGDecoder(BaseDecoder):
                     if current_address is not None and message_bits:
                         self._emit_message(current_address, current_function, message_bits, baud_rate)
                         message_bits = []
-                    
+
                     addr_bits = (codeword >> 13) & 0x3FFFF # 18 bits
                     current_address = (addr_bits << 3) | frame_idx
                     current_function = (codeword >> 11) & 0x3
@@ -184,7 +185,7 @@ class POCSAGDecoder(BaseDecoder):
                 else: # Message codeword
                     if current_address is None:
                         continue # Orphan message codeword
-                    
+
                     data_bits = []
                     for bit_pos in range(30, 10, -1):
                         data_bits.append((codeword >> bit_pos) & 1)
@@ -226,11 +227,11 @@ class POCSAGDecoder(BaseDecoder):
         is_duplicate = False
         if self.messages:
             last = self.messages[-1]
-            if (last.address == msg.address and 
-                last.content == msg.content and 
+            if (last.address == msg.address and
+                last.content == msg.content and
                 (msg.timestamp - last.timestamp) < 2.0):
                 is_duplicate = True
-        
+
         if not is_duplicate and msg.content:
             self.messages.append(msg)
             logger.info(f"POCSAG decoded: {msg}")
@@ -258,7 +259,7 @@ class POCSAGDecoder(BaseDecoder):
             nibble = ((nibble & 0x8) >> 3) | ((nibble & 0x4) >> 1) | ((nibble & 0x2) << 1) | ((nibble & 0x1) << 3)
             # This reverses bits? 8->1, 4->2, 2->4, 1->8.
             # Maybe the bits come in LSB first?
-            
+
             if nibble < len(POCSAG_NUMERIC):
                 text.append(POCSAG_NUMERIC[nibble])
         return ''.join(text)
@@ -270,9 +271,9 @@ class POCSAGDecoder(BaseDecoder):
             char_val = 0
             for b in range(7):
                 char_val |= bits[i + b] << b # LSB first in 7-bit chunk?
-            
+
             # Standard ASCII is usually transmitted LSB first.
-            
+
             if 32 <= char_val <= 126:
                 text.append(chr(char_val))
             elif char_val == 0:
@@ -285,14 +286,16 @@ def _int_to_bits(value, width):
 
 def _bits_to_int(bits):
     val = 0
-    for b in bits: val = (val << 1) | b
+    for b in bits:
+        val = (val << 1) | b
     return val
 
 def _bch_syndrome(data31):
     """Remainder of the 31-bit BCH word divided by the generator polynomial."""
     remainder = data31
     for i in range(30, 9, -1):
-        if remainder & (1 << i): remainder ^= BCH_POLY << (i - 10)
+        if remainder & (1 << i):
+            remainder ^= BCH_POLY << (i - 10)
     return remainder & 0x3FF
 
 def _build_syndrome_table():
@@ -314,7 +317,8 @@ def _build_syndrome_table():
 _BCH_SYNDROME_TABLE = _build_syndrome_table()
 
 def _bch_check(codeword):
-    if bin(codeword).count('1') % 2 != 0: return False # Parity check (even parity)
+    if bin(codeword).count('1') % 2 != 0:  # Parity check (even parity)
+        return False
     return _bch_syndrome(codeword >> 1) == 0
 
 def _bch_correct(codeword):

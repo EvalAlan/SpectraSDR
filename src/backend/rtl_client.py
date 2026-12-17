@@ -2,9 +2,8 @@
 """RTL-TCP client - connects to rtl_tcp server and provides IQ samples."""
 
 import asyncio
-import struct
 import logging
-import numpy as np
+import struct
 
 logger = logging.getLogger(__name__)
 

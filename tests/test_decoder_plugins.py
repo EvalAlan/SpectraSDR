@@ -6,9 +6,8 @@ BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from decoders.base import BaseDecoder, DecoderResult, DecoderState, InputType
 from decoders import discover_decoders, load_decoders
-
+from decoders.base import BaseDecoder, DecoderResult, DecoderState, InputType
 
 # ── Helpers ──
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """DSP engine with proper FIR filtering, mode-specific channel filters, and correct demodulation."""
 
-import numpy as np
-from scipy import signal as scipy_signal
-from scipy.signal import firwin, lfilter, hilbert, decimate
 import logging
+
+import numpy as np
+from scipy.signal import firwin, lfilter
 
 logger = logging.getLogger(__name__)
 

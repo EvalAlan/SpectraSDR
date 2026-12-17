@@ -8,9 +8,8 @@ import mimetypes
 import time
 import uuid
 import wave
-import struct as pystruct
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Lock
 
 import numpy as np
@@ -23,12 +22,11 @@ except ImportError:
     raise
 
 from appenv import env
+from decoders.plugin_manager import PluginManager
 from dsp import RadioDSP
 from rtl_client import RTLTCPClient
-from scanner import Scanner
 from scan_history import ScanHistoryStore
-from decoders import load_decoders
-from decoders.plugin_manager import PluginManager
+from scanner import Scanner
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
 logger = logging.getLogger("SpectraSDR")
@@ -85,6 +83,9 @@ class SDRServer:
         self.running = True
         self._executor = ThreadPoolExecutor(max_workers=1)
         self._loop = None
+        # asyncio keeps only weak references to tasks; hold them here so they
+        # cannot be garbage-collected mid-run.
+        self._background_tasks: set[asyncio.Task] = set()
         self._raw_queue = asyncio.Queue(maxsize=20)
         self._connections_lock = Lock()
         self._saved_selected_connection_id = None
@@ -93,7 +94,7 @@ class SDRServer:
         self._desired_connection_id = None
         self._desired_connection_nonce = 0
         self.bookmarks = self._load_bookmarks()
-        
+
         # Thread safety locks
         self._clients_lock = Lock()  # Protects clients dict
         self._recording_lock = Lock()  # Protects recording state and file handles
@@ -425,13 +426,19 @@ class SDRServer:
         logger.info(f"Audio recording stopped: {fname}")
         self._broadcast(json.dumps({"type": "RECORD_STATUS", "audio": False, "iq": iq_rec}))
 
+    def _spawn(self, coro) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
+        return task
+
     async def register(self, ws):
         queue = asyncio.Queue(maxsize=100)
         with self._clients_lock:
             self.clients[ws] = {"queue": queue, "audio": None}
             num_clients = len(self.clients)
-        
-        asyncio.create_task(self._client_sender(ws, queue))
+
+        self._spawn(self._client_sender(ws, queue))
 
         logger.info(f"Client connected ({num_clients} total)")
         await ws.send(json.dumps({
@@ -493,7 +500,7 @@ class SDRServer:
         # Create snapshot to avoid RuntimeError during client connect/disconnect
         with self._clients_lock:
             clients_snapshot = list(self.clients.values())
-        
+
         for client_info in clients_snapshot:
             if audio:
                 client_info["audio"] = msg
@@ -682,7 +689,7 @@ class SDRServer:
         raw = np.frombuffer(data, dtype=np.uint8).astype(np.float32)
         raw = (raw - 127.5) / 127.5
         iq = raw[0::2] + 1j * raw[1::2]
-        
+
         # DSP operations protected by lock (dsp state can change from main thread)
         with dsp_lock:
             fft = dsp.compute_fft(iq)
@@ -690,9 +697,6 @@ class SDRServer:
         # Check if any decoder needs audio or IQ
         any_audio_decoder = any(
             d.enabled and d.input_type.name == "AUDIO" for d in decoders.values()
-        ) if decode_enabled else False
-        any_iq_decoder = any(
-            d.enabled and d.input_type.name == "IQ" for d in decoders.values()
         ) if decode_enabled else False
 
         # Demodulate if streaming, decoding (audio type), or audio recording
@@ -982,9 +986,9 @@ class SDRServer:
     async def run(self):
         logger.info(f"SpectraSDR starting — WS:{WS_PORT} HTTP:{HTTP_PORT}")
         self._loop = asyncio.get_running_loop()
-        asyncio.create_task(self.reader_loop())
-        asyncio.create_task(self.processor_loop())
-        asyncio.create_task(self._connection_manager_loop())
+        self._spawn(self.reader_loop())
+        self._spawn(self.processor_loop())
+        self._spawn(self._connection_manager_loop())
         async with serve(self.ws_handler, WS_HOST, WS_PORT):
             http_server = await asyncio.start_server(self.http_handler, WS_HOST, HTTP_PORT)
             logger.info(f"HTTP serving {FRONTEND_DIR} on :{HTTP_PORT}")

@@ -26,7 +26,7 @@ class ScanMode(Enum):
 
 class Scanner:
     """Frequency scanner with bookmark stepping, range scanning, and squelch-based stop/resume.
-    
+
     Uses a non-blocking state machine: the scan loop checks state each tick
     and transitions without blocking awaits inside nested loops.
     """
@@ -65,7 +65,7 @@ class Scanner:
         self._on_freq_change = None
         self._on_mode_change = None
         self._on_status_change = None
-        self._on_hit: typing.Optional[typing.Callable[[dict], typing.Any]] = None
+        self._on_hit: typing.Callable[[dict], typing.Any] | None = None
 
     @property
     def is_scanning(self):
@@ -284,11 +284,10 @@ class Scanner:
                     else:
                         # No signal -> advance
                         self._advance()
-                        if self._wrapped_around():
-                            # For range mode, optionally loop; for bookmark, loop
-                            if self.scan_mode == ScanMode.RANGE:
-                                self.range_current = self.range_start
-                            # Continue scanning
+                        # On wrap-around, range mode restarts from range_start;
+                        # bookmark mode already loops. Either way, keep scanning.
+                        if self._wrapped_around() and self.scan_mode == ScanMode.RANGE:
+                            self.range_current = self.range_start
                         needs_tune = True
 
                 elif self.state == ScanState.MONITORING:
@@ -316,7 +315,7 @@ class Scanner:
         except asyncio.CancelledError:
             pass
         except Exception as e:
-            logger.error(f"Scanner loop error: {e}", exc_info=True)
+            logger.exception(f"Scanner loop error: {e}")
         finally:
             self.state = ScanState.IDLE
             await self._notify_status()
@@ -332,15 +331,13 @@ class Scanner:
             return self.range_current
 
     def _get_current_label(self) -> str:
-        if self.scan_mode == ScanMode.BOOKMARK:
-            if self.bookmark_freqs and 0 <= self.current_index < len(self.bookmark_freqs):
-                return self.bookmark_freqs[self.current_index].get("label", "")
+        if self.scan_mode == ScanMode.BOOKMARK and self.bookmark_freqs and 0 <= self.current_index < len(self.bookmark_freqs):
+            return self.bookmark_freqs[self.current_index].get("label", "")
         return f"{self.range_current/1e6:.3f} MHz"
 
     def _get_current_mode(self) -> str:
-        if self.scan_mode == ScanMode.BOOKMARK:
-            if self.bookmark_freqs and 0 <= self.current_index < len(self.bookmark_freqs):
-                return self.bookmark_freqs[self.current_index].get("mode", "FM")
+        if self.scan_mode == ScanMode.BOOKMARK and self.bookmark_freqs and 0 <= self.current_index < len(self.bookmark_freqs):
+            return self.bookmark_freqs[self.current_index].get("mode", "FM")
         return self.range_mode
 
     def _advance(self):

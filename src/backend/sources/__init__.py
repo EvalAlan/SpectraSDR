@@ -17,7 +17,6 @@ import importlib
 import logging
 import pkgutil
 from pathlib import Path
-from typing import Type
 
 from .base import (
     BaseSDRSource,
@@ -30,17 +29,23 @@ from .base import (
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "BaseSDRSource", "Capabilities", "SampleFormat", "SourceUnavailable",
-    "to_complex64", "discover_sources", "create_source", "list_drivers",
     "DEFAULT_DRIVER",
+    "BaseSDRSource",
+    "Capabilities",
+    "SampleFormat",
+    "SourceUnavailable",
+    "create_source",
+    "discover_sources",
+    "list_drivers",
+    "to_complex64",
 ]
 
 DEFAULT_DRIVER = "rtl_tcp"
 
 
-def discover_sources() -> dict[str, Type[BaseSDRSource]]:
+def discover_sources() -> dict[str, type[BaseSDRSource]]:
     """Return {driver_name: class} for every concrete source in this package."""
-    found: dict[str, Type[BaseSDRSource]] = {}
+    found: dict[str, type[BaseSDRSource]] = {}
     package_path = str(Path(__file__).parent)
 
     for _finder, module_name, _ispkg in pkgutil.iter_modules([package_path]):

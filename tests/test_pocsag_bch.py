@@ -10,11 +10,11 @@ BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from decoders.pocsag import (  # noqa: E402
+from decoders.pocsag import (
+    _BCH_SYNDROME_TABLE,
     POCSAG_IDLE,
     POCSAG_SYNC,
     POCSAGDecoder,
-    _BCH_SYNDROME_TABLE,
     _bch_check,
     _bch_correct,
     _bch_syndrome,

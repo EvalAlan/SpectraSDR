@@ -17,9 +17,9 @@ BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from dsp import RadioDSP  # noqa: E402
-from sources import create_source, to_complex64  # noqa: E402
-from sources.base import SampleFormat  # noqa: E402
+from dsp import RadioDSP
+from sources import create_source, to_complex64
+from sources.base import SampleFormat
 
 SAMPLE_RATE = 2_400_000
 FFT_SIZE = 2048

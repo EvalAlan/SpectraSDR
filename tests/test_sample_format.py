@@ -17,7 +17,7 @@ BACKEND = ROOT / "src" / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from sources.base import SampleFormat, to_complex64  # noqa: E402
+from sources.base import SampleFormat, to_complex64
 
 
 def _legacy_uint8(data: bytes) -> np.ndarray:
