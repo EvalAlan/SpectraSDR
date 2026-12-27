@@ -363,6 +363,15 @@ class SDRServer:
                 pass
         self._broadcast_connection_state(False, config, profile_id, reason or "disconnected")
 
+    def _report_connection_lost(self):
+        """Tell clients the radio dropped out without being asked to."""
+        if self.streaming:
+            self.streaming = False
+            self._broadcast(json.dumps({"type": "STREAM_STATE", "streaming": False}))
+        self._broadcast_connection_state(
+            False, self._desired_connection, self._desired_connection_id, reason="connection lost"
+        )
+
     def _start_iq_recording(self):
         with self._recording_lock:
             if self.iq_recording:
@@ -537,8 +546,10 @@ class SDRServer:
                 self._desired_connection_nonce += 1
                 return
             if t == "START_STREAM":
-                self.streaming = True
-                self._broadcast(json.dumps({"type": "STREAM_STATE", "streaming": True}))
+                # Without a radio there is nothing to stream; answering False
+                # keeps the client's start button in step.
+                self.streaming = bool(self.rtl.connected)
+                self._broadcast(json.dumps({"type": "STREAM_STATE", "streaming": self.streaming}))
             elif t == "STOP_STREAM":
                 self.streaming = False
                 self._broadcast(json.dumps({"type": "STREAM_STATE", "streaming": False}))
@@ -670,8 +681,12 @@ class SDRServer:
                 except asyncio.QueueFull:
                     pass
             except Exception as e:
-                logger.error(f"Read error: {e}")
+                writer = self.rtl.writer
+                requested = writer is not None and writer.is_closing()
                 self.rtl.connected = False
+                if not requested:
+                    logger.error(f"Read error: {e}")
+                    self._report_connection_lost()
                 await asyncio.sleep(0.1)
 
     def _process_chunk(self, data, streaming, dsp, dsp_lock, decoders, decode_enabled,

@@ -237,16 +237,15 @@ function connect() {
   ws = new WebSocket(`ws://${host}:8765`);
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => {
-    document.getElementById('status-text').textContent = 'CONNECTED';
-    document.getElementById('status-dot').style.background = 'var(--accent)';
     connected = true;
+    updateHeaderStatus();
     sendJSON({ type: 'GET_SCAN_CATEGORIES' });
     sendJSON({ type: 'LIST_DECODERS' });
   };
   ws.onclose = () => {
-    document.getElementById('status-text').textContent = 'DISCONNECTED';
-    document.getElementById('status-dot').style.background = 'var(--accent-red)';
     connected = false;
+    connectionConnected = false; // Unknown until the backend sends STATE again
+    updateConnectionStatusLine();
     setStreamingUI(false); // Reset streaming state on disconnect
     setTimeout(connect, 2000);
   };
@@ -539,6 +538,14 @@ async function initAudio() {
 
 function toggleStream() {
   if (!streaming) {
+    if (!connectionConnected) {
+      openConnectionModal();
+      if (connectionStatusLine) {
+        connectionStatusLine.textContent = connected ? 'Connect a radio before starting' : 'Backend is offline';
+        connectionStatusLine.style.color = 'var(--accent-red)';
+      }
+      return;
+    }
     initAudio().then(() => {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       sendJSON({ type: 'START_STREAM' });
@@ -796,7 +803,24 @@ async function postBookmarks() {
 }
 
 
+// The backend link and the radio link are separate: only claim a connection
+// when there is actually a radio behind it.
+function updateHeaderStatus() {
+  let text = 'BACKEND OFFLINE';
+  let color = 'var(--accent-red)';
+  if (connected && connectionConnected) {
+    text = 'RADIO CONNECTED';
+    color = 'var(--accent)';
+  } else if (connected) {
+    text = 'NO RADIO';
+    color = 'var(--accent-yellow)';
+  }
+  document.getElementById('status-text').textContent = text;
+  document.getElementById('status-dot').style.background = color;
+}
+
 function updateConnectionStatusLine(overrideText) {
+  updateHeaderStatus();
   if (!connectionStatusLine) return;
   let text = 'Not connected';
   let color = 'var(--text-secondary)';

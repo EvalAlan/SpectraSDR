@@ -196,7 +196,21 @@ body {
 .control-row label { width: 70px; font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
 .control-row .value { width: 50px; font-size: 11px; text-align: right; color: var(--accent-cyan); flex-shrink: 0; }
 input[type="range"] { flex: 1; accent-color: var(--accent-cyan); }
-input[type="checkbox"] { accent-color: var(--accent); }
+input[type="checkbox"] { accent-color: var(--accent); color-scheme: dark; }
+.control-row select, .control-row input[type="number"] { min-width: 0; }
+
+/* Scanner, hit list and analytics controls */
+.scan-btn {
+  padding: 6px 8px; background: var(--bg-input); border: 1px solid var(--border);
+  color: var(--text-secondary); cursor: pointer; font-family: var(--font-mono);
+  font-size: 11px; white-space: nowrap; transition: all 0.1s;
+}
+.scan-btn:hover { border-color: var(--accent-cyan); color: var(--text-primary); }
+#scan-category, #scan-hit-hours {
+  flex: 1; padding: 6px; background: var(--bg-input); border: 1px solid var(--border);
+  color: var(--text-primary); font-family: var(--font-mono); font-size: 11px;
+}
+#scan-category:focus, #scan-hit-hours:focus { border-color: var(--accent-cyan); outline: none; }
 
 /* Auto/Manual scale buttons */
 #btn-auto-scale, #btn-manual-scale {
@@ -347,7 +361,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .range-scan-box select {
   background: var(--bg-input); border: 1px solid var(--border);
   color: var(--text-primary); padding: 3px; font-size: 11px;
-  width: 60px;
+  width: 60px; flex-shrink: 0;
 }
 .range-scan-box .sep { color: var(--text-dim); }
 .range-scan-box .unit { font-size: 10px; color: var(--text-dim); width: 25px; }
