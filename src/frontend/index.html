@@ -20,7 +20,7 @@
         <button id="btn-settings" title="Settings">☰</button>
       </div>
       <div class="status">
-        <span id="status-text">DISCONNECTED</span>
+        <span id="status-text">BACKEND OFFLINE</span>
         <span class="status-dot" id="status-dot"></span>
       </div>
     </header>
@@ -194,6 +194,8 @@
           <div class="control-row">
             <label>Hours</label>
             <input type="number" id="scan-hit-hours" value="24" min="1" max="720">
+          </div>
+          <div class="control-row">
             <label>Profile</label>
             <select id="scan-hit-profile" class="mode-btn" style="flex:1">
               <option value="">All Profiles</option>
@@ -390,6 +392,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="map.js?v=3"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
