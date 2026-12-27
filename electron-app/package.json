@@ -17,6 +17,12 @@
     "electron": "^44.9.1",
     "electron-builder": "^26.15.3"
   },
+  "overrides": {
+    "tar": "^8.0.2",
+    "node-gyp": "^13.2.0",
+    "minimatch@9": "^11.0.8",
+    "minimatch@10": "^11.0.8"
+  },
   "build": {
     "appId": "com.evalalan.spectrasdr",
     "productName": "SpectraSDR",
